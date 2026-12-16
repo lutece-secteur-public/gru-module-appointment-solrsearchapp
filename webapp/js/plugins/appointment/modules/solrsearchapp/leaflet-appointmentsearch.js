@@ -33,7 +33,9 @@ window.addEventListener('load', function () {
     map = L.map(document.querySelector('#map .leaflet-appointment-search')).setView([48.85632, 2.33272], 12);
     var points = readPoints();
 
+    // crossOrigin: tiles requested in CORS mode, accepted by Cross-Origin-Embedder-Policy require-corp
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        crossOrigin: true,
         minZoom: 8,
         maxZoom: 16,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
