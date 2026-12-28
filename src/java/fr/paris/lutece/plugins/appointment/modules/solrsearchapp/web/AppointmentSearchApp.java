@@ -63,6 +63,7 @@ import org.apache.solr.client.solrj.response.GroupResponse;
 import org.apache.solr.client.solrj.response.PivotField;
 import org.apache.solr.client.solrj.response.QueryResponse;
 import org.apache.solr.common.SolrDocumentList;
+import org.apache.solr.common.SolrException;
 import org.apache.solr.common.params.GroupParams;
 
 import fr.paris.lutece.plugins.appointment.modules.solrsearchapp.service.SolrQueryService;
@@ -101,6 +102,7 @@ public class AppointmentSearchApp extends MVCApplication
     private static final boolean CATEGORY_REQUIRED_DEFAULT = false;
 
     private static final String ACCESS_DENIED = "module.appointment.solrsearchapp.accessDenied";
+    private static final String SEARCH_UNAVAILABLE = "module.appointment.solrsearchapp.searchUnavailable";
 
     private static final String VALUES = "values";
     private static final String VIEW_SEARCH = "search";
@@ -193,7 +195,7 @@ public class AppointmentSearchApp extends MVCApplication
         {
             SOLR_ERRORS.errorWithoutException( KEY_CLIENT, "Appointment search: no Solr server is configured, the search is empty",
                     new IllegalStateException( ) );
-            return getXPage( TEMPLATE_SEARCH, request.getLocale( ) );
+            return getUnavailablePage( request );
         }
 
         SolrQuery basedQuery = SolrQueryService.getCommonFilteredQuery( request, _searchParameters, _searchMultiParameters );
@@ -206,10 +208,11 @@ public class AppointmentSearchApp extends MVCApplication
             responseAllPlaces = solrServer.query( queryAllPlaces );
             logSolrAnswered( KEY_PLACES );
         }
-        catch( SolrServerException | IOException e )
+        catch( SolrServerException | IOException | SolrException e )
         {
             // the message may hold the search of the visitor
             SOLR_ERRORS.errorWithoutException( KEY_PLACES, "Appointment search: Solr did not count the places: " + RepeatedErrorLog.describe( e ), e );
+            return getUnavailablePage( request );
         }
         if ( responseAllPlaces != null )
         {
@@ -235,9 +238,10 @@ public class AppointmentSearchApp extends MVCApplication
             response = solrServer.query( query );
             logSolrAnswered( KEY_SLOTS );
         }
-        catch( SolrServerException | IOException e )
+        catch( SolrServerException | IOException | SolrException e )
         {
             SOLR_ERRORS.errorWithoutException( KEY_SLOTS, "Appointment search: Solr did not search the slots: " + RepeatedErrorLog.describe( e ), e );
+            return getUnavailablePage( request );
         }
         if ( response == null )
         {
@@ -281,6 +285,19 @@ public class AppointmentSearchApp extends MVCApplication
         {
             LOGGER.info( "Appointment search: Solr answers again ({}) after {} failure(s) on this instance", strKey, lFailures );
         }
+    }
+
+    /**
+     * The page of the search when Solr does not answer: an empty list would tell the visitor that there is no appointment
+     *
+     * @param request
+     *            The HTTP request
+     * @return The page with a message
+     */
+    private XPage getUnavailablePage( HttpServletRequest request )
+    {
+        addError( SEARCH_UNAVAILABLE, getLocale( request ) );
+        return getXPage( TEMPLATE_SEARCH, request.getLocale( ) );
     }
 
     private ReferenceList createReferenceListFacet( QueryResponse response, SimpleImmutableEntry<String, String> entry, HttpServletRequest request,
