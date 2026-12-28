@@ -69,7 +69,9 @@ import fr.paris.lutece.plugins.appointment.modules.solrsearchapp.service.SolrQue
 import fr.paris.lutece.plugins.appointment.modules.solrsearchapp.service.Utilities;
 import fr.paris.lutece.plugins.search.solr.business.SolrServerService;
 import fr.paris.lutece.portal.service.i18n.I18nService;
-import fr.paris.lutece.portal.service.util.AppLogService;
+import fr.paris.lutece.portal.service.util.RepeatedErrorLog;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.portal.util.mvc.commons.annotations.Action;
 import fr.paris.lutece.portal.util.mvc.commons.annotations.View;
@@ -85,6 +87,11 @@ import fr.paris.lutece.util.ReferenceList;
 @Controller( xpageName = "appointmentsearch", pageTitleI18nKey = "module.appointment.solrsearchapp.pageTitle", pagePathI18nKey = "module.appointment.solrsearchapp.pagePathLabel" )
 public class AppointmentSearchApp extends MVCApplication
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
+    private static final RepeatedErrorLog SOLR_ERRORS = new RepeatedErrorLog( LOGGER );
+    private static final String KEY_CLIENT = "client";
+    private static final String KEY_PLACES = "places";
+    private static final String KEY_SLOTS = "slots";
 
     private static final long serialVersionUID = 3579388931034541505L;
 
@@ -184,7 +191,8 @@ public class AppointmentSearchApp extends MVCApplication
         SolrClient solrServer = SolrServerService.getInstance( ).getSolrServer( );
         if ( solrServer == null )
         {
-            AppLogService.error( "AppointmentSolr error, getSolrServer returns null" );
+            SOLR_ERRORS.errorWithoutException( KEY_CLIENT, "Appointment search: no Solr server is configured, the search is empty",
+                    new IllegalStateException( ) );
             return getXPage( TEMPLATE_SEARCH, request.getLocale( ) );
         }
 
@@ -196,10 +204,12 @@ public class AppointmentSearchApp extends MVCApplication
         try
         {
             responseAllPlaces = solrServer.query( queryAllPlaces );
+            logSolrAnswered( KEY_PLACES );
         }
         catch( SolrServerException | IOException e )
         {
-            AppLogService.error( "AppointmentSolr error, exception during queryAllPlaces", e );
+            // the message may hold the search of the visitor
+            SOLR_ERRORS.errorWithoutException( KEY_PLACES, "Appointment search: Solr did not count the places: " + RepeatedErrorLog.describe( e ), e );
         }
         if ( responseAllPlaces != null )
         {
@@ -223,10 +233,11 @@ public class AppointmentSearchApp extends MVCApplication
         try
         {
             response = solrServer.query( query );
+            logSolrAnswered( KEY_SLOTS );
         }
         catch( SolrServerException | IOException e )
         {
-            AppLogService.error( "AppointmentSolr error, exception during query", e );
+            SOLR_ERRORS.errorWithoutException( KEY_SLOTS, "Appointment search: Solr did not search the slots: " + RepeatedErrorLog.describe( e ), e );
         }
         if ( response == null )
         {
@@ -255,6 +266,21 @@ public class AppointmentSearchApp extends MVCApplication
         String nbSlots = Utilities.getSearchParameterValue( Utilities.PARAMETER_NB_SLOTS, request, _searchParameters );
         _models.put( MARK_NB_SLOTS, nbSlots );
         return getXPage( TEMPLATE_SEARCH, request.getLocale( ) );
+    }
+
+    /**
+     * Tells once that Solr answers again
+     *
+     * @param strKey
+     *            The kind of query
+     */
+    private static void logSolrAnswered( String strKey )
+    {
+        long lFailures = SOLR_ERRORS.end( strKey );
+        if ( lFailures > 0 )
+        {
+            LOGGER.info( "Appointment search: Solr answers again ({}) after {} failure(s) on this instance", strKey, lFailures );
+        }
     }
 
     private ReferenceList createReferenceListFacet( QueryResponse response, SimpleImmutableEntry<String, String> entry, HttpServletRequest request,
