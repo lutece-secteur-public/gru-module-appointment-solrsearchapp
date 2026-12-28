@@ -158,8 +158,9 @@ public class SolrQueryService
         query.addFilterQuery( SOLR_FIELD_DATE + ":[" + strSolrDateTimeFrom + " TO " + strSolrDateTimeTo + "]" );
         String strFromDayMinute = Utilities.getSearchParameterValue( Utilities.PARAMETER_FROM_DAY_MINUTE, request, searchParameters );
         String strToDayMinute = Utilities.getSearchParameterValue( Utilities.PARAMETER_TO_DAY_MINUTE, request, searchParameters );
-        String strSolrDayMinuteFrom = StringUtils.isNumeric( strFromDayMinute ) ? strFromDayMinute : "*";
-        String strSolrDayMinuteTo = StringUtils.isNumeric( strToDayMinute ) ? strToDayMinute : "*";
+        // a number too long for Solr is ignored like any other value that is not a minute
+        String strSolrDayMinuteFrom = isMinute( strFromDayMinute ) ? strFromDayMinute : "*";
+        String strSolrDayMinuteTo = isMinute( strToDayMinute ) ? strToDayMinute : "*";
         query.addFilterQuery( SOLR_FIELD_MINUTE_OF_DAY + ":[" + strSolrDayMinuteFrom + " TO " + strSolrDayMinuteTo + "]" );
 
         String strNbConsecutiveSlots = Utilities.getSearchParameterValue( Utilities.PARAMETER_NB_SLOTS, request, searchParameters );
@@ -173,6 +174,11 @@ public class SolrQueryService
             query.addFilterQuery( SOLR_ROLE + ":" + ClientUtils.escapeQueryChars( strRole ) );
         }
         return query;
+    }
+
+    private static boolean isMinute( String strValue )
+    {
+        return strValue != null && strValue.matches( "[0-9]{1,4}" );
     }
 
     private static void addFacetToQuery( SolrQuery query, HttpServletRequest request, Map<String, String> searchParameters,

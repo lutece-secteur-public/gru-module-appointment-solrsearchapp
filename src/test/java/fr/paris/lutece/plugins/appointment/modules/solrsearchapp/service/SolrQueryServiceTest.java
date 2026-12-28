@@ -90,6 +90,17 @@ public class SolrQueryServiceTest extends LuteceTestCase
     }
 
     /**
+     * A number of minutes that does not fit in the field is ignored: Solr would refuse the whole search.
+     */
+    @Test
+    public void testTooLongMinutesFallBack( )
+    {
+        MockHttpServletRequest request = new MockHttpServletRequest( );
+        request.addParameter( "from_day_minute", "99999999999999999999" );
+        assertTrue( filters( request ).contains( "minute_of_day_long:[* TO *]" ) );
+    }
+
+    /**
      * A role carrying Solr syntax is escaped.
      */
     @Test
